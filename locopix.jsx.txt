@@ -1,0 +1,809 @@
+import { useState } from "react";
+
+// ── Design tokens ──────────────────────────────────────────────────────────
+// Palette: deep navy base, vivid violet accent, warm amber highlight, soft pearl UI
+// Type: "Syne" display (geometric, techy), "Inter" body
+// Signature: animated gradient upload zone + floating shimmer orbs on hero
+
+const G = {
+  navy: "#0d0f1a",
+  navyMid: "#141629",
+  navyLight: "#1d2040",
+  violet: "#7c3aed",
+  violetLight: "#a78bfa",
+  amber: "#f59e0b",
+  amberLight: "#fcd34d",
+  pearl: "#f1f0f7",
+  pearlMid: "#ddd8f0",
+  muted: "#6b7280",
+  success: "#10b981",
+  danger: "#ef4444",
+};
+
+const injectFonts = () => {
+  if (!document.getElementById("loco-fonts")) {
+    const l = document.createElement("link");
+    l.id = "loco-fonts";
+    l.rel = "stylesheet";
+    l.href = "https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Inter:wght@400;500;600&display=swap";
+    document.head.appendChild(l);
+  }
+};
+injectFonts();
+
+// ── Shared styles ──────────────────────────────────────────────────────────
+const css = `
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: ${G.navy}; font-family: 'Inter', sans-serif; color: ${G.pearl}; }
+  .loco-app { min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* Nav */
+  .loco-nav { display:flex; align-items:center; justify-content:space-between;
+    padding: 0 2rem; height:60px; background:${G.navyMid};
+    border-bottom:1px solid ${G.navyLight}; position:sticky; top:0; z-index:100; }
+  .loco-logo { font-family:'Syne',sans-serif; font-weight:800; font-size:1.4rem;
+    background:linear-gradient(135deg,${G.violet},${G.amberLight});
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent; cursor:pointer; }
+  .loco-nav-links { display:flex; gap:.5rem; }
+  .loco-nav-btn { padding:.4rem .9rem; border-radius:8px; border:none; cursor:pointer;
+    font-size:.82rem; font-family:'Inter',sans-serif; font-weight:500;
+    transition:background .15s; }
+  .loco-nav-btn.ghost { background:transparent; color:${G.pearlMid}; }
+  .loco-nav-btn.ghost:hover { background:${G.navyLight}; color:${G.pearl}; }
+  .loco-nav-btn.active { background:${G.violet}; color:#fff; }
+  .loco-nav-btn.primary { background:${G.violet}; color:#fff; }
+  .loco-nav-btn.amber { background:${G.amber}; color:${G.navy}; font-weight:600; }
+
+  /* Points badge */
+  .points-badge { display:flex; align-items:center; gap:.4rem; padding:.3rem .8rem;
+    background:${G.navyLight}; border-radius:20px; font-size:.82rem; color:${G.amberLight}; }
+
+  /* Layout */
+  .loco-main { flex:1; padding:2rem; max-width:1100px; margin:0 auto; width:100%; }
+  .page-title { font-family:'Syne',sans-serif; font-weight:800; font-size:1.8rem;
+    margin-bottom:1.5rem; }
+  .section-label { font-size:.75rem; text-transform:uppercase; letter-spacing:.1em;
+    color:${G.muted}; margin-bottom:.6rem; }
+
+  /* Cards */
+  .card { background:${G.navyMid}; border:1px solid ${G.navyLight};
+    border-radius:16px; padding:1.5rem; }
+  .card + .card { margin-top:1rem; }
+
+  /* Grid */
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+  .grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; }
+  .grid-auto { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:1rem; }
+
+  /* Upload zone */
+  .upload-zone { border:2px dashed ${G.violet}; border-radius:16px; padding:3rem 2rem;
+    text-align:center; cursor:pointer; transition:all .2s;
+    background:linear-gradient(135deg,rgba(124,58,237,.08),rgba(245,158,11,.05)); }
+  .upload-zone:hover { border-color:${G.amberLight}; background:rgba(124,58,237,.14); }
+  .upload-zone-icon { font-size:2.5rem; margin-bottom:.6rem; }
+  .upload-zone-text { color:${G.pearlMid}; font-size:.9rem; }
+  .upload-zone-text strong { color:${G.violetLight}; }
+
+  /* Gallery */
+  .gallery-item { border-radius:12px; overflow:hidden; aspect-ratio:1;
+    background:${G.navyLight}; display:flex; align-items:center; justify-content:center;
+    font-size:2rem; position:relative; cursor:pointer; transition:transform .15s; }
+  .gallery-item:hover { transform:scale(1.03); }
+  .gallery-item .overlay { position:absolute; inset:0; background:rgba(13,15,26,.7);
+    display:flex; align-items:center; justify-content:center; gap:.5rem;
+    opacity:0; transition:opacity .15s; font-size:.8rem; }
+  .gallery-item:hover .overlay { opacity:1; }
+
+  /* Stat card */
+  .stat-card { background:${G.navyMid}; border:1px solid ${G.navyLight};
+    border-radius:16px; padding:1.2rem 1.5rem; }
+  .stat-val { font-family:'Syne',sans-serif; font-size:2rem; font-weight:800; }
+  .stat-label { font-size:.78rem; color:${G.muted}; margin-top:.2rem; }
+
+  /* Progress bar */
+  .progress-bar { height:8px; background:${G.navyLight}; border-radius:4px; overflow:hidden; }
+  .progress-fill { height:100%; background:linear-gradient(90deg,${G.violet},${G.amberLight});
+    border-radius:4px; transition:width .4s; }
+
+  /* Chat */
+  .chat-bubble { padding:.7rem 1rem; border-radius:12px; max-width:75%;
+    font-size:.88rem; line-height:1.5; }
+  .chat-bubble.me { background:${G.violet}; color:#fff; align-self:flex-end; }
+  .chat-bubble.other { background:${G.navyLight}; color:${G.pearl}; align-self:flex-start; }
+  .chat-messages { display:flex; flex-direction:column; gap:.6rem;
+    height:280px; overflow-y:auto; padding:.5rem 0; }
+  .chat-input-row { display:flex; gap:.6rem; margin-top:.8rem; }
+  .chat-input { flex:1; background:${G.navyLight}; border:1px solid ${G.navyLight};
+    border-radius:10px; padding:.6rem 1rem; color:${G.pearl};
+    font-family:'Inter',sans-serif; font-size:.88rem; outline:none; }
+  .chat-input:focus { border-color:${G.violet}; }
+
+  /* Inputs */
+  .loco-input { width:100%; background:${G.navyLight}; border:1px solid ${G.navyLight};
+    border-radius:10px; padding:.65rem 1rem; color:${G.pearl};
+    font-family:'Inter',sans-serif; font-size:.9rem; outline:none; }
+  .loco-input:focus { border-color:${G.violet}; }
+  .loco-label { font-size:.82rem; color:${G.pearlMid}; margin-bottom:.35rem; display:block; }
+
+  /* Buttons */
+  .btn { padding:.6rem 1.3rem; border-radius:10px; border:none; cursor:pointer;
+    font-family:'Inter',sans-serif; font-size:.88rem; font-weight:600; transition:opacity .15s; }
+  .btn:hover { opacity:.85; }
+  .btn-primary { background:${G.violet}; color:#fff; }
+  .btn-amber { background:${G.amber}; color:${G.navy}; }
+  .btn-outline { background:transparent; color:${G.violetLight};
+    border:1px solid ${G.violet}; }
+  .btn-danger { background:${G.danger}; color:#fff; }
+  .btn-success { background:${G.success}; color:#fff; }
+  .btn-sm { padding:.35rem .8rem; font-size:.78rem; }
+
+  /* Tag */
+  .tag { display:inline-flex; align-items:center; padding:.2rem .6rem;
+    border-radius:6px; font-size:.75rem; font-weight:500; }
+  .tag-violet { background:rgba(124,58,237,.2); color:${G.violetLight}; }
+  .tag-amber { background:rgba(245,158,11,.15); color:${G.amberLight}; }
+  .tag-success { background:rgba(16,185,129,.15); color:${G.success}; }
+
+  /* Table */
+  .loco-table { width:100%; border-collapse:collapse; font-size:.85rem; }
+  .loco-table th { text-align:left; padding:.6rem .8rem; color:${G.muted};
+    font-size:.75rem; text-transform:uppercase; letter-spacing:.06em;
+    border-bottom:1px solid ${G.navyLight}; }
+  .loco-table td { padding:.7rem .8rem; border-bottom:1px solid ${G.navyLight}; }
+  .loco-table tr:last-child td { border-bottom:none; }
+
+  /* Hero */
+  .hero { padding:4rem 0 3rem; text-align:center; position:relative; overflow:hidden; }
+  .hero-title { font-family:'Syne',sans-serif; font-size:3rem; font-weight:800; line-height:1.1;
+    background:linear-gradient(135deg,#fff 0%,${G.violetLight} 50%,${G.amberLight} 100%);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent; margin-bottom:1rem; }
+  .hero-sub { color:${G.pearlMid}; max-width:500px; margin:0 auto 2rem; font-size:1rem; }
+  .orb { position:absolute; border-radius:50%; filter:blur(70px); opacity:.25; pointer-events:none; }
+
+  /* AI tool */
+  .ai-prompt-area { width:100%; background:${G.navyLight}; border:1px solid ${G.navyLight};
+    border-radius:12px; padding:1rem; color:${G.pearl}; font-family:'Inter',sans-serif;
+    font-size:.9rem; outline:none; resize:vertical; min-height:100px; }
+  .ai-prompt-area:focus { border-color:${G.violet}; }
+  .ai-result { margin-top:1rem; padding:1rem; background:${G.navyLight};
+    border-radius:12px; font-size:.88rem; line-height:1.6; color:${G.pearlMid}; }
+
+  /* Gift */
+  .gift-option { border:2px solid ${G.navyLight}; border-radius:12px; padding:1rem;
+    cursor:pointer; transition:border-color .15s; text-align:center; }
+  .gift-option:hover, .gift-option.selected { border-color:${G.violet}; }
+  .gift-option .gift-icon { font-size:2rem; margin-bottom:.4rem; }
+
+  /* Referral */
+  .ref-code-box { background:${G.navyLight}; border-radius:10px; padding:.7rem 1rem;
+    font-family:monospace; font-size:1rem; color:${G.amberLight}; letter-spacing:.1em; }
+
+  /* Toast */
+  .toast { position:fixed; bottom:2rem; right:2rem; background:${G.success};
+    color:#fff; padding:.8rem 1.4rem; border-radius:12px; font-size:.88rem;
+    font-weight:600; z-index:999; animation:fadeUp .3s ease; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+  /* Responsive */
+  @media(max-width:640px){
+    .grid-2,.grid-3{grid-template-columns:1fr;}
+    .hero-title{font-size:2rem;}
+    .loco-main{padding:1rem;}
+  }
+`;
+
+// ── Seed data ──────────────────────────────────────────────────────────────
+const SEED_GALLERY = [
+  { id:1, emoji:"🌅", name:"Sunset Beach", likes:42, owner:"me" },
+  { id:2, emoji:"🏔️", name:"Mountain Peak", likes:31, owner:"me" },
+  { id:3, emoji:"🌸", name:"Spring Bloom", likes:58, owner:"alice" },
+  { id:4, emoji:"🌊", name:"Ocean Wave", likes:24, owner:"me" },
+  { id:5, emoji:"🦋", name:"Butterfly", likes:19, owner:"bob" },
+  { id:6, emoji:"🎨", name:"Abstract Art", likes:67, owner:"me" },
+];
+
+const SEED_CHAT = [
+  { id:1, from:"alice", text:"Love your latest upload! 🔥", time:"2m ago" },
+  { id:2, from:"me", text:"Thanks! Took it at dawn.", time:"1m ago" },
+  { id:3, from:"bob", text:"What camera do you use?", time:"just now" },
+];
+
+const SEED_USERS = [
+  { id:1, name:"alice", uploads:34, points:210, referrals:8, joined:"Jan 2025" },
+  { id:2, name:"bob", uploads:12, points:95, referrals:3, joined:"Mar 2025" },
+  { id:3, name:"carol", uploads:56, points:380, referrals:15, joined:"Nov 2024" },
+];
+
+// ── App ────────────────────────────────────────────────────────────────────
+export default function LocoPix() {
+  const [page, setPage] = useState("home");
+  const [gallery, setGallery] = useState(SEED_GALLERY);
+  const [chatMsgs, setChatMsgs] = useState(SEED_CHAT);
+  const [chatInput, setChatInput] = useState("");
+  const [points, setPoints] = useState(145);
+  const [uploads, setUploads] = useState(4);
+  const [referrals, setReferrals] = useState(3);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiResult, setAiResult] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [giftType, setGiftType] = useState("money");
+  const [giftAmt, setGiftAmt] = useState("");
+  const [giftTo, setGiftTo] = useState("");
+  const [toast, setToast] = useState(null);
+  const [refInput, setRefInput] = useState("");
+  const [adminTab, setAdminTab] = useState("users");
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2800);
+  };
+
+  const handleUpload = () => {
+    const emojis = ["🖼️","📸","🎬","🌈","🦁","🏙️","🌿","🎭"];
+    const newItem = {
+      id: Date.now(), owner:"me",
+      emoji: emojis[Math.floor(Math.random()*emojis.length)],
+      name: "My Upload #" + (uploads+1),
+      likes: 0,
+    };
+    setGallery(g => [newItem, ...g]);
+    setUploads(u => u+1);
+    setPoints(p => p+10);
+    showToast("✅ Uploaded! +10 points earned");
+  };
+
+  const handleSendChat = () => {
+    if (!chatInput.trim()) return;
+    setChatMsgs(m => [...m, { id:Date.now(), from:"me", text:chatInput, time:"now" }]);
+    setChatInput("");
+  };
+
+  const handleReferral = () => {
+    if (refInput.trim().length < 4) return;
+    setPoints(p => p+5);
+    setReferrals(r => r+1);
+    setRefInput("");
+    showToast("🎉 Referral accepted! +5 points");
+  };
+
+  const handleAI = async () => {
+    if (!aiPrompt.trim()) return;
+    setAiLoading(true);
+    setAiResult(null);
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({
+          model:"claude-sonnet-4-6",
+          max_tokens:1000,
+          messages:[{
+            role:"user",
+            content:`You are an AI photo/image concept generator for a platform called LocoPix. 
+The user wants to create a new image. Describe in vivid detail what this image would look like, 
+including composition, colors, lighting, mood, and style. Make it feel real and inspiring.
+User's idea: "${aiPrompt}"
+Respond with a 3-4 sentence image description only. No preamble.`
+          }]
+        })
+      });
+      const data = await res.json();
+      const text = data.content?.map(b => b.text||"").join("") || "Could not generate.";
+      setAiResult(text);
+    } catch(e) {
+      setAiResult("AI unavailable. Please try again.");
+    }
+    setAiLoading(false);
+  };
+
+  const handleGift = () => {
+    if (!giftTo.trim()) return;
+    showToast(`🎁 Gift sent to ${giftTo}!`);
+    setGiftTo(""); setGiftAmt("");
+  };
+
+  const pagesConfig = [
+    { id:"home",    label:"🏠 Home" },
+    { id:"upload",  label:"⬆️ Upload" },
+    { id:"gallery", label:"🖼️ Gallery" },
+    { id:"ai",      label:"✨ AI Create" },
+    { id:"chat",    label:"💬 Chat" },
+    { id:"dashboard",label:"📊 Dashboard" },
+    { id:"referral",label:"🔗 Referral" },
+    { id:"gift",    label:"🎁 Gifts" },
+    { id:"profile", label:"👤 Profile" },
+    { id:"admin",   label:"⚙️ Admin" },
+  ];
+
+  return (
+    <>
+      <style>{css}</style>
+      <div className="loco-app">
+        {/* NAV */}
+        <nav className="loco-nav">
+          <div className="loco-logo" onClick={() => setPage("home")}>LocoPix</div>
+          <div className="loco-nav-links" style={{flexWrap:"wrap",gap:".3rem"}}>
+            {pagesConfig.map(p => (
+              <button key={p.id} className={`loco-nav-btn ${page===p.id?"active":"ghost"}`}
+                onClick={() => setPage(p.id)}>{p.label}</button>
+            ))}
+          </div>
+          <div className="points-badge">⭐ {points} pts</div>
+        </nav>
+
+        <main className="loco-main">
+
+          {/* ── HOME ── */}
+          {page==="home" && (
+            <div>
+              <div className="hero">
+                <div className="orb" style={{width:300,height:300,background:G.violet,top:-80,left:"10%"}} />
+                <div className="orb" style={{width:200,height:200,background:G.amber,bottom:-50,right:"15%"}} />
+                <div className="hero-title">Your World,<br/>Captured & Shared.</div>
+                <p className="hero-sub">Upload photos & videos, earn points, connect with creators, and generate AI-powered images — all in one place.</p>
+                <div style={{display:"flex",gap:"1rem",justifyContent:"center",flexWrap:"wrap"}}>
+                  <button className="btn btn-primary" onClick={() => setPage("upload")}>Start Uploading</button>
+                  <button className="btn btn-amber" onClick={() => setPage("gallery")}>Browse Gallery</button>
+                </div>
+              </div>
+              <div className="grid-3" style={{marginTop:"2rem"}}>
+                {[
+                  {icon:"📸", title:"Secure Uploads", desc:"Upload photos & videos with end-to-end encryption."},
+                  {icon:"✨", title:"AI Photo Gen", desc:"Describe an image and watch AI bring it to life."},
+                  {icon:"🎁", title:"Send Gifts", desc:"Send gift money or real gifts to fellow creators."},
+                  {icon:"🔗", title:"Earn Points", desc:"Refer friends and earn 5 points per successful referral."},
+                  {icon:"💬", title:"Community Chat", desc:"Connect, discuss, and collaborate with other creators."},
+                  {icon:"📊", title:"Dashboard", desc:"Track your uploads, points, and referral progress."},
+                ].map((f,i) => (
+                  <div key={i} className="card" style={{cursor:"default"}}>
+                    <div style={{fontSize:"1.8rem",marginBottom:".5rem"}}>{f.icon}</div>
+                    <div style={{fontFamily:"'Syne',sans-serif",fontWeight:700,marginBottom:".3rem"}}>{f.title}</div>
+                    <div style={{fontSize:".85rem",color:G.muted}}>{f.desc}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── UPLOAD ── */}
+          {page==="upload" && (
+            <div>
+              <div className="page-title">Upload Media</div>
+              <div className="card">
+                <div className="upload-zone" onClick={handleUpload}>
+                  <div className="upload-zone-icon">☁️</div>
+                  <div className="upload-zone-text">
+                    <strong>Click to upload</strong> or drag & drop<br/>
+                    PNG, JPG, GIF, MP4 up to 500MB
+                  </div>
+                </div>
+                <div style={{marginTop:"1.5rem"}}>
+                  <label className="loco-label">Caption (optional)</label>
+                  <input className="loco-input" placeholder="Describe your photo or video…" />
+                </div>
+                <div style={{marginTop:"1rem",display:"flex",gap:".8rem",flexWrap:"wrap"}}>
+                  <div style={{flex:1,minWidth:180}}>
+                    <label className="loco-label">Tags</label>
+                    <input className="loco-input" placeholder="nature, travel, portrait…" />
+                  </div>
+                  <div style={{flex:1,minWidth:180}}>
+                    <label className="loco-label">Visibility</label>
+                    <select className="loco-input" style={{cursor:"pointer"}}>
+                      <option>Public</option>
+                      <option>Friends only</option>
+                      <option>Private</option>
+                    </select>
+                  </div>
+                </div>
+                <button className="btn btn-primary" style={{marginTop:"1.2rem"}} onClick={handleUpload}>
+                  Upload & Earn 10 Points
+                </button>
+                <p style={{fontSize:".78rem",color:G.muted,marginTop:".5rem"}}>
+                  🔒 Your media is encrypted during upload and stored securely.
+                </p>
+              </div>
+              <div className="card" style={{marginTop:"1rem"}}>
+                <div className="section-label">Your upload stats</div>
+                <div className="grid-3">
+                  <div className="stat-card"><div className="stat-val">{uploads}</div><div className="stat-label">Total uploads</div></div>
+                  <div className="stat-card"><div className="stat-val">{points}</div><div className="stat-label">Points earned</div></div>
+                  <div className="stat-card"><div className="stat-val">4.8 GB</div><div className="stat-label">Storage used</div></div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── GALLERY ── */}
+          {page==="gallery" && (
+            <div>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"1.5rem"}}>
+                <div className="page-title" style={{margin:0}}>Gallery</div>
+                <button className="btn btn-primary btn-sm" onClick={() => setPage("upload")}>+ Upload</button>
+              </div>
+              <div className="grid-auto">
+                {gallery.map(item => (
+                  <div key={item.id} className="gallery-item"
+                    onClick={() => { setPoints(p=>p+1); showToast("❤️ Liked!"); }}>
+                    <span style={{fontSize:"3rem"}}>{item.emoji}</span>
+                    <div className="overlay">
+                      <span>❤️ {item.likes}</span>
+                      <span>💾</span>
+                    </div>
+                    <div style={{position:"absolute",bottom:0,left:0,right:0,
+                      background:"rgba(13,15,26,.8)",padding:".4rem .6rem",
+                      fontSize:".75rem",display:"flex",justifyContent:"space-between"}}>
+                      <span>{item.name}</span>
+                      <span className="tag tag-violet">{item.owner==="me"?"mine":"shared"}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── AI CREATE ── */}
+          {page==="ai" && (
+            <div>
+              <div className="page-title">✨ AI Photo Generator</div>
+              <div className="card">
+                <div className="section-label">Describe your image</div>
+                <textarea className="ai-prompt-area" value={aiPrompt}
+                  onChange={e => setAiPrompt(e.target.value)}
+                  placeholder="A misty mountain forest at dawn with golden sunlight filtering through pine trees…" />
+                <div style={{display:"flex",gap:".8rem",marginTop:"1rem",alignItems:"center"}}>
+                  <button className="btn btn-primary" onClick={handleAI} disabled={aiLoading}>
+                    {aiLoading ? "Generating…" : "Generate Image Concept"}
+                  </button>
+                  <span style={{fontSize:".78rem",color:G.muted}}>Costs 5 points</span>
+                </div>
+                {aiResult && (
+                  <div className="ai-result">
+                    <div style={{marginBottom:".5rem",fontSize:"3rem",textAlign:"center"}}>🖼️</div>
+                    <p>{aiResult}</p>
+                    <div style={{marginTop:"1rem",display:"flex",gap:".6rem"}}>
+                      <button className="btn btn-outline btn-sm">Save to Gallery</button>
+                      <button className="btn btn-amber btn-sm" onClick={() => {setAiPrompt(""); setAiResult(null);}}>New Prompt</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="card" style={{marginTop:"1rem"}}>
+                <div className="section-label">Generation history</div>
+                <div style={{color:G.muted,fontSize:".85rem"}}>Your recent AI generations appear here. Each concept costs 5 points.</div>
+              </div>
+            </div>
+          )}
+
+          {/* ── CHAT ── */}
+          {page==="chat" && (
+            <div>
+              <div className="page-title">💬 Community Chat</div>
+              <div className="card">
+                <div className="section-label">General — #locopix-creators</div>
+                <div className="chat-messages">
+                  {chatMsgs.map(m => (
+                    <div key={m.id} style={{display:"flex",flexDirection:"column",
+                      alignItems:m.from==="me"?"flex-end":"flex-start"}}>
+                      {m.from!=="me" && <span style={{fontSize:".72rem",color:G.muted,marginBottom:".2rem"}}>@{m.from}</span>}
+                      <div className={`chat-bubble ${m.from==="me"?"me":"other"}`}>{m.text}</div>
+                      <span style={{fontSize:".68rem",color:G.muted,marginTop:".2rem"}}>{m.time}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="chat-input-row">
+                  <input className="chat-input" value={chatInput} onChange={e=>setChatInput(e.target.value)}
+                    placeholder="Say something…"
+                    onKeyDown={e=>{ if(e.key==="Enter") handleSendChat(); }} />
+                  <button className="btn btn-primary" onClick={handleSendChat}>Send</button>
+                </div>
+              </div>
+              <div className="card" style={{marginTop:"1rem"}}>
+                <div className="section-label">Active channels</div>
+                <div style={{display:"flex",flexDirection:"column",gap:".5rem",marginTop:".5rem"}}>
+                  {["#general","#showcase","#feedback","#ai-creations","#giveaways"].map(ch=>(
+                    <div key={ch} style={{display:"flex",alignItems:"center",justifyContent:"space-between",
+                      padding:".5rem .8rem",background:G.navyLight,borderRadius:"8px",fontSize:".85rem"}}>
+                      <span>{ch}</span>
+                      <span className="tag tag-violet">Join</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── DASHBOARD ── */}
+          {page==="dashboard" && (
+            <div>
+              <div className="page-title">📊 Your Dashboard</div>
+              <div className="grid-3" style={{marginBottom:"1rem"}}>
+                <div className="stat-card">
+                  <div className="stat-val" style={{color:G.amberLight}}>{points}</div>
+                  <div className="stat-label">Total Points</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-val" style={{color:G.violetLight}}>{uploads}</div>
+                  <div className="stat-label">Uploads</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-val" style={{color:G.success}}>{referrals}</div>
+                  <div className="stat-label">Referrals</div>
+                </div>
+              </div>
+              <div className="card">
+                <div className="section-label">Points breakdown</div>
+                {[
+                  {label:"Uploads",val:uploads*10,max:200,color:G.violet},
+                  {label:"Referrals",val:referrals*5,max:100,color:G.amber},
+                  {label:"Likes received",val:42,max:200,color:G.success},
+                  {label:"AI generations",val:15,max:100,color:G.violetLight},
+                ].map((r,i)=>(
+                  <div key={i} style={{marginBottom:"1rem"}}>
+                    <div style={{display:"flex",justifyContent:"space-between",fontSize:".82rem",marginBottom:".3rem"}}>
+                      <span>{r.label}</span><span style={{color:r.color}}>{r.val} pts</span>
+                    </div>
+                    <div className="progress-bar">
+                      <div className="progress-fill" style={{width:`${Math.min(r.val/r.max*100,100)}%`,background:r.color}} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="card" style={{marginTop:"1rem"}}>
+                <div className="section-label">Recent activity</div>
+                <table className="loco-table">
+                  <thead><tr><th>Event</th><th>Points</th><th>Date</th></tr></thead>
+                  <tbody>
+                    {[
+                      {event:"Photo uploaded",pts:"+10",date:"Today"},
+                      {event:"Friend referred",pts:"+5",date:"Yesterday"},
+                      {event:"AI image generated",pts:"-5",date:"2d ago"},
+                      {event:"Gift received",pts:"+20",date:"3d ago"},
+                    ].map((r,i)=>(
+                      <tr key={i}>
+                        <td>{r.event}</td>
+                        <td><span className={`tag ${r.pts.startsWith("+")?r.pts==="+20"?"tag-amber":"tag-success":"tag-violet"}`}>{r.pts}</span></td>
+                        <td style={{color:G.muted}}>{r.date}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* ── REFERRAL ── */}
+          {page==="referral" && (
+            <div>
+              <div className="page-title">🔗 Referral Program</div>
+              <div className="card">
+                <div style={{display:"flex",alignItems:"center",gap:"1rem",marginBottom:"1.5rem",flexWrap:"wrap"}}>
+                  <div style={{flex:1}}>
+                    <div style={{fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:"1.2rem",marginBottom:".4rem"}}>
+                      Earn 5 points per referral
+                    </div>
+                    <p style={{fontSize:".88rem",color:G.muted}}>Share your code and earn every time a friend signs up and uploads their first photo.</p>
+                  </div>
+                  <div style={{textAlign:"center"}}>
+                    <div className="section-label">Your code</div>
+                    <div className="ref-code-box">LOCO-X7K29</div>
+                  </div>
+                </div>
+                <div style={{display:"flex",gap:".6rem",flexWrap:"wrap"}}>
+                  <button className="btn btn-primary" onClick={()=>showToast("🔗 Link copied!")}>Copy Invite Link</button>
+                  <button className="btn btn-outline" onClick={()=>showToast("📤 Shared!")}>Share via SMS</button>
+                </div>
+              </div>
+              <div className="card" style={{marginTop:"1rem"}}>
+                <div className="section-label">Redeem a referral code</div>
+                <div style={{display:"flex",gap:".6rem",marginTop:".5rem"}}>
+                  <input className="loco-input" value={refInput} onChange={e=>setRefInput(e.target.value)}
+                    placeholder="Enter referral code…" style={{flex:1}} />
+                  <button className="btn btn-amber" onClick={handleReferral}>Apply</button>
+                </div>
+              </div>
+              <div className="card" style={{marginTop:"1rem"}}>
+                <div className="section-label">Your referrals ({referrals})</div>
+                <table className="loco-table">
+                  <thead><tr><th>Friend</th><th>Status</th><th>Points earned</th></tr></thead>
+                  <tbody>
+                    {Array.from({length:referrals},(_,i)=>(
+                      <tr key={i}>
+                        <td>Friend {i+1}</td>
+                        <td><span className="tag tag-success">Active</span></td>
+                        <td style={{color:G.amberLight}}>+5</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* ── GIFTS ── */}
+          {page==="gift" && (
+            <div>
+              <div className="page-title">🎁 Send Gifts</div>
+              <div className="card">
+                <div className="section-label">Choose gift type</div>
+                <div className="grid-3" style={{marginBottom:"1.5rem"}}>
+                  {[
+                    {type:"money",icon:"💸",label:"Gift Money"},
+                    {type:"points",icon:"⭐",label:"Gift Points"},
+                    {type:"item",icon:"📦",label:"Physical Gift"},
+                  ].map(g=>(
+                    <div key={g.type} className={`gift-option ${giftType===g.type?"selected":""}`}
+                      onClick={()=>setGiftType(g.type)}>
+                      <div className="gift-icon">{g.icon}</div>
+                      <div style={{fontSize:".85rem",fontWeight:600}}>{g.label}</div>
+                    </div>
+                  ))}
+                </div>
+                <div style={{display:"flex",flexDirection:"column",gap:"1rem"}}>
+                  <div>
+                    <label className="loco-label">Recipient username</label>
+                    <input className="loco-input" value={giftTo} onChange={e=>setGiftTo(e.target.value)} placeholder="@username" />
+                  </div>
+                  <div>
+                    <label className="loco-label">{giftType==="item"?"Item description":giftType==="money"?"Amount ($)":"Points amount"}</label>
+                    <input className="loco-input" value={giftAmt} onChange={e=>setGiftAmt(e.target.value)}
+                      placeholder={giftType==="item"?"Describe the gift…":giftType==="money"?"10.00":"50"} />
+                  </div>
+                  <div>
+                    <label className="loco-label">Personal message (optional)</label>
+                    <input className="loco-input" placeholder="Congrats on 100 uploads! 🎉" />
+                  </div>
+                  <button className="btn btn-amber" onClick={handleGift}>Send Gift 🎁</button>
+                </div>
+              </div>
+              <div className="card" style={{marginTop:"1rem"}}>
+                <div className="section-label">Gifts received</div>
+                <div style={{color:G.muted,fontSize:".85rem"}}>No gifts received yet. Share your work to get noticed!</div>
+              </div>
+            </div>
+          )}
+
+          {/* ── PROFILE ── */}
+          {page==="profile" && (
+            <div>
+              <div className="page-title">👤 My Profile</div>
+              <div className="card">
+                <div style={{display:"flex",alignItems:"center",gap:"1.5rem",marginBottom:"1.5rem",flexWrap:"wrap"}}>
+                  <div style={{width:72,height:72,borderRadius:"50%",
+                    background:`linear-gradient(135deg,${G.violet},${G.amber})`,
+                    display:"flex",alignItems:"center",justifyContent:"center",fontSize:"2rem"}}>🧑‍🎨</div>
+                  <div>
+                    <div style={{fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:"1.3rem"}}>@myusername</div>
+                    <div style={{color:G.muted,fontSize:".85rem"}}>Member since January 2025</div>
+                    <div style={{display:"flex",gap:".5rem",marginTop:".5rem"}}>
+                      <span className="tag tag-violet">⭐ {points} pts</span>
+                      <span className="tag tag-amber">🔗 {referrals} referrals</span>
+                    </div>
+                  </div>
+                </div>
+                <div style={{display:"flex",flexDirection:"column",gap:"1rem"}}>
+                  <div>
+                    <label className="loco-label">Display name</label>
+                    <input className="loco-input" defaultValue="My Username" />
+                  </div>
+                  <div>
+                    <label className="loco-label">Bio</label>
+                    <input className="loco-input" defaultValue="Photographer & visual storyteller 📸" />
+                  </div>
+                  <div>
+                    <label className="loco-label">Email</label>
+                    <input className="loco-input" defaultValue="me@example.com" type="email" />
+                  </div>
+                  <button className="btn btn-primary" onClick={()=>showToast("✅ Profile saved!")}>Save Changes</button>
+                </div>
+              </div>
+              <div className="card" style={{marginTop:"1rem"}}>
+                <div className="section-label">Security</div>
+                <div style={{display:"flex",flexDirection:"column",gap:".8rem",marginTop:".5rem"}}>
+                  <button className="btn btn-outline" onClick={()=>showToast("📧 Password reset email sent!")}>Change Password</button>
+                  <button className="btn btn-outline" onClick={()=>showToast("🔐 2FA enabled!")}>Enable 2FA</button>
+                  <button className="btn btn-danger btn-sm" onClick={()=>showToast("Account deletion requested.")}>Delete Account</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── ADMIN ── */}
+          {page==="admin" && (
+            <div>
+              <div className="page-title">⚙️ Admin Panel</div>
+              <div style={{display:"flex",gap:".5rem",marginBottom:"1.2rem",flexWrap:"wrap"}}>
+                {["users","media","reports","settings"].map(t=>(
+                  <button key={t} className={`btn ${adminTab===t?"btn-primary":"btn-outline"} btn-sm`}
+                    onClick={()=>setAdminTab(t)} style={{textTransform:"capitalize"}}>{t}</button>
+                ))}
+              </div>
+
+              {adminTab==="users" && (
+                <div className="card">
+                  <div className="section-label">All users ({SEED_USERS.length + 1})</div>
+                  <table className="loco-table">
+                    <thead><tr><th>User</th><th>Uploads</th><th>Points</th><th>Referrals</th><th>Joined</th><th>Action</th></tr></thead>
+                    <tbody>
+                      <tr>
+                        <td>@myusername (you)</td>
+                        <td>{uploads}</td>
+                        <td style={{color:G.amberLight}}>{points}</td>
+                        <td>{referrals}</td>
+                        <td style={{color:G.muted}}>Jan 2025</td>
+                        <td><span className="tag tag-success">Admin</span></td>
+                      </tr>
+                      {SEED_USERS.map(u=>(
+                        <tr key={u.id}>
+                          <td>@{u.name}</td>
+                          <td>{u.uploads}</td>
+                          <td style={{color:G.amberLight}}>{u.points}</td>
+                          <td>{u.referrals}</td>
+                          <td style={{color:G.muted}}>{u.joined}</td>
+                          <td>
+                            <button className="btn btn-danger btn-sm"
+                              onClick={()=>showToast(`🚫 @${u.name} suspended`)}>Suspend</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {adminTab==="media" && (
+                <div className="card">
+                  <div className="section-label">Uploaded media ({gallery.length})</div>
+                  <table className="loco-table">
+                    <thead><tr><th>Preview</th><th>Name</th><th>Owner</th><th>Likes</th><th>Action</th></tr></thead>
+                    <tbody>
+                      {gallery.map(m=>(
+                        <tr key={m.id}>
+                          <td>{m.emoji}</td>
+                          <td>{m.name}</td>
+                          <td style={{color:G.muted}}>@{m.owner}</td>
+                          <td>❤️ {m.likes}</td>
+                          <td>
+                            <button className="btn btn-danger btn-sm"
+                              onClick={()=>{ setGallery(g=>g.filter(x=>x.id!==m.id)); showToast("🗑️ Media removed"); }}>
+                              Remove
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {adminTab==="reports" && (
+                <div className="card">
+                  <div className="section-label">Flagged content</div>
+                  <div style={{color:G.muted,fontSize:".85rem"}}>No active reports. The platform looks clean! ✅</div>
+                </div>
+              )}
+              {adminTab==="settings" && (
+                <div className="card">
+                  <div className="section-label">Platform settings</div>
+                  <div style={{display:"flex",flexDirection:"column",gap:"1rem",marginTop:".5rem"}}>
+                    {[
+                      {label:"Points per upload","default":"10"},
+                      {label:"Points per referral","default":"5"},
+                      {label:"Max upload size (MB)","default":"500"},
+                      {label:"AI generation cost (pts)","default":"5"},
+                    ].map((s,i)=>(
+                      <div key={i}>
+                        <label className="loco-label">{s.label}</label>
+                        <input className="loco-input" defaultValue={s.default} />
+                      </div>
+                    ))}
+                    <button className="btn btn-primary" onClick={()=>showToast("⚙️ Settings saved!")}>Save Settings</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+        </main>
+      </div>
+      {toast && <div className="toast">{toast}</div>}
+    </>
+  );
+}
